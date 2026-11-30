@@ -1,0 +1,44 @@
+# Publish dc-connect, dc-connect-ffi, dc-connect-wasm
+# (in that order) via crates.io Trusted Publishing
+# (OIDC). Manual dispatch only. Requires a Trusted
+# Publisher configured for each crate on crates.io
+# (this repo + this workflow file). First publish of a
+# new crate cannot use Trusted Publishing — create the
+# crate once with a token publish, then configure TP.
+name: publish-crates
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish dc-connect
+        working-directory: crates/dc-connect
+        run: |
+          for i in $(seq 1 20); do
+            cargo publish --allow-dirty --token ${{ steps.auth.outputs.token }} && exit 0
+            sleep 30
+          done
+          exit 1
+      - name: Publish dc-connect-ffi
+        working-directory: crates/dc-connect-ffi
+        run: |
+          for i in $(seq 1 20); do
+            cargo publish --allow-dirty --token ${{ steps.auth.outputs.token }} && exit 0
+            sleep 30
+          done
+          exit 1
+      - name: Publish dc-connect-wasm
+        working-directory: crates/dc-connect-wasm
+        run: |
+          for i in $(seq 1 20); do
+            cargo publish --allow-dirty --token ${{ steps.auth.outputs.token }} && exit 0
+            sleep 30
+          done
+          exit 1

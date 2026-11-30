@@ -1,0 +1,19 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run dc-connect unit tests
+        run: cargo test --manifest-path crates/dc-connect/Cargo.toml
+      - name: Build FFI + Wasm crates
+        run: |
+          perl -i -pe 's|^dc-connect = .*|dc-connect = { path = "../dc-connect" }|' crates/dc-connect-ffi/Cargo.toml crates/dc-connect-wasm/Cargo.toml
+          rm -f crates/dc-connect-ffi/Cargo.lock crates/dc-connect-wasm/Cargo.lock
+          cargo build --manifest-path crates/dc-connect-ffi/Cargo.toml
+          rustup target add wasm32-unknown-unknown
+          cargo build --manifest-path crates/dc-connect-wasm/Cargo.toml --target wasm32-unknown-unknown
