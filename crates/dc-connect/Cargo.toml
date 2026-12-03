@@ -1,6 +1,6 @@
 [package]
 name = "dc-connect"
-version = "0.50.0"
+version = "0.51.0"
 edition = "2021"
 description = "Connect protocol over WebRTC DataChannels: envelope codec, stream multiplexer, and status mapping (shared Rust core for generated language shims)"
 license = "Apache-2.0"
