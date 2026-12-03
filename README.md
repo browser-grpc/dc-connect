@@ -10,6 +10,11 @@ package do I need?").
 
 This repository is a generated export (version v0.51.0).
 
+
+## Support
+
+If this project saves you time, Bitcoin tips help keep it maintained — gratefully accepted at [bc1qxmuahw98un4e5j84we4yptxncsy83c4pcx3dln](bitcoin:bc1qxmuahw98un4e5j84we4yptxncsy83c4pcx3dln).
+
 ## Tests
 
 ```sh
@@ -17,7 +22,3 @@ cargo test --manifest-path crates/dc-connect/Cargo.toml
 ```
 
 GitHub Actions runs the same on every push.
-
-## Support
-
-If this project saves you time, Bitcoin tips help keep it maintained — gratefully accepted at [bc1qxmuahw98un4e5j84we4yptxncsy83c4pcx3dln](bitcoin:bc1qxmuahw98un4e5j84we4yptxncsy83c4pcx3dln).
