@@ -152,3 +152,29 @@ pub fn code_string(code_v: u8) -> String {
 pub fn code_http_status(code_v: u8) -> u16 {
     dc_connect::status::code_to_http_status(code_v)
 }
+
+/// Frame adapter for typed clients and servers emitted by the grpc-dc plugins.
+/// A client sends requests and receives responses. A server does the inverse.
+#[wasm_bindgen]
+pub struct ConnectAdapter {
+    inner: dc_connect::adapter::Adapter,
+    client: bool,
+}
+
+#[wasm_bindgen]
+impl ConnectAdapter {
+    #[wasm_bindgen(constructor)]
+    pub fn new(binding: &str, client: bool) -> Result<ConnectAdapter, JsValue> {
+        let inner = dc_connect::adapter::Adapter::new(binding.as_bytes())
+            .map_err(|e| JsValue::from_str(&e))?;
+        Ok(Self { inner, client })
+    }
+
+    pub fn encode(&self, frame: &[u8]) -> Result<Vec<u8>, JsValue> {
+        self.inner.to_connect(self.client, frame).map_err(|e| JsValue::from_str(&e))
+    }
+
+    pub fn decode(&self, frame: &[u8]) -> Result<Vec<u8>, JsValue> {
+        self.inner.to_grpc(!self.client, frame).map_err(|e| JsValue::from_str(&e))
+    }
+}
