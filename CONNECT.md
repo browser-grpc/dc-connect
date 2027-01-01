@@ -1,5 +1,9 @@
 # Connect over DataChannels
 
+For optional [parallel unary calls](crates/dc-connect/SCATTER.md), use the
+shared Rust planner from native or Wasm hosts. It supports broadcast,
+partitioned requests, the first successful reply, quorum and reductions.
+
 ## Which Connect package do I need?
 
 * Use `dc-connect` for the shared envelope, stream mux and status
@@ -33,17 +37,20 @@ trusted service.
 | Generate code | Generator | Compile local proto files, browse services, choose a transport, download route files, stubs and runtime code, or save a binary descriptor set. |
 | Inspect and call RPCs | Services → Call a method with this schema | Enter protobuf JSON, set metadata, deadlines or ICE servers, send or cancel, repeat calls, inspect trace IDs and save timings. Local Echo handles the bundled Echo schema. |
 | Run a client and server | Two-tab WebRTC lab | Exchange signaling between tabs and try all four methods on gRPC-DC or Connect mux. |
-| Try another language | [Browser Echo](examples/browser/README.md) | Choose one of 16 clients or servers. Server mode keeps both peers in one tab. Client mode calls Node over WebRTC. |
-| Test authorization | Access lab | Try scoped temporary tokens and revocation locally. The [passkey example](examples/passwordless/README.md) uses a trusted issuer and credential store. |
-| Monitor a service | [Monitoring example](examples/monitoring/README.md) | Inspect calls and errors on the dashboard hosted by the local monitor. |
+| Try another language | [Browser Echo](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/examples/browser/README.md) | Choose one of 16 clients or servers. Server mode keeps both peers in one tab. Client mode calls Node over WebRTC. |
+| Test authorization | Access lab | Try scoped temporary tokens and revocation locally. The [passkey example](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/examples/passwordless/README.md) uses a trusted issuer and credential store. |
+| Monitor a service | [Monitoring example](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/examples/monitoring/README.md) | Inspect calls and errors on the dashboard hosted by the local monitor. |
 | Inspect CI results | Check a Connect compatibility report | Select an extracted report directory to validate its counts and inspect the pairing tables locally. |
 
 The browser generator uses the built-in JS plugins by default when the
 optional development runtime is absent. For local Racket execution, build
 `make webapp-racket-runtime webapp-plugins` before serving. The runtime
-needs cross-origin isolation and browser storage support. Check the
-generator's execution status for fallback to JS. Public exports use the
-JS generators and exclude the development plugins.
+needs cross-origin isolation. Each worker uses an in-memory home directory
+and discards it on exit. If your runtime predates v0.60.0, rebuild it
+before running `make test-webapp`. The parity suite checks full plugin
+execution in every enabled browser, including WebKit, and tests the JS
+fallback separately. Public exports use the JS generators and exclude
+the development plugins.
 
 The console supports direct Connect HTTP, Connect WebSocket for request
 streaming, gRPC-Web unary and server streaming, and both WebRTC protocols.
@@ -70,7 +77,7 @@ Node 22.13+ and a browser. Run `node start.mjs`, open
 For browser servers, leave the server tab running. For native callers,
 `node client.mjs` exercises each selected method.
 
-For native Node listeners, [mesh discovery](examples/mesh/README.md) adds
+For native Node listeners, [mesh discovery](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/examples/mesh/README.md) adds
 optional peer checks, QR invitations and a local dashboard. Authenticated
 WebRTC clients can carry signed contacts between servers. To expose a Connect
 route on a verified TCP listener, enable **Share RPC over TLS**.
@@ -117,13 +124,24 @@ node browser-test/compatibility.test.mjs
 ```
 
 Open `compatibility.html` in that directory for a standalone summary.
-The full source profile requires 1,024 mux pairs, 512 native HTTP pairs,
-96 browser edge checks and 12 conformance runs of 67 cases each. The
-public workflow uses `--browser-only` for 256 browser mux pairs, the
-same 96 edge checks and all 12 conformance runs. Missing, duplicate,
-skipped or failed checks fail the gate. Each report uses the Chromium
-matrix and three engines for the edge checks. The summary excludes logs
-and request data. Treat raw JSON as test output that may contain logs.
+The full profile expects 2,264 checks. These cover 1,024 mux pairs,
+1,024 native HTTP pairs, 192 browser edge checks and 24 conformance
+runs. The public `--browser-only` profile checks 256 browser mux pairs,
+the same 192 edge checks and all 24 conformance runs, for 472 checks.
+The HTTP and edge counts include both protobuf and DCS1. Each complete
+67-case conformance run counts once. Missing, duplicate, skipped or
+failed checks fail the gate. The mux grid uses Chromium and the edge
+checks use Chromium, Firefox and WebKit. The summary excludes request
+data. Treat raw JSON as test output that may contain logs.
+
+The separate `make test-codec-matrix` target checks actual protobuf
+and DCS1 payloads in both directions over grpc-dc. Select a browser
+with `CONNECT_BROWSER`. Set it to `all` to run Chromium, Firefox and
+WebKit and count the shared native grid once per codec. See the
+[full matrix instructions](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/DCS1.md#verify-interoperability).
+Run `node scripts/connect-report.mjs --codecs`
+with the same environment to rebuild its report. A star identifies an
+endpoint that needed another setup attempt before sending any frames.
 
 ## Generating a service for Connect
 
@@ -141,6 +159,17 @@ Use this file to configure a Connect transport. The `all` selection
 also allows using the same stubs on ordinary grpc-dc channels.
 Omitting the option keeps the original output. A file describes
 routing only. Authentication checks stay in the service or gateway.
+
+### Optional DCS1 payloads
+
+Add `codec=dcs1` to the plugin options to also emit a local
+`.dcs1.json` binding. The edge built with the optional `dc_dcs1` tag
+takes that file as `-binding`. Use `-dc-codec dcs1` on the framed
+side or `-http-codec dcs1` on the HTTP and WebSocket side. Enable
+both only for two matching custom peers. Leave the HTTP side on
+protobuf for an existing Connect service. The
+[DCS1 guide](https://github.com/browser-grpc/grpc-over-datachannels/blob/main/DCS1.md)
+includes commands for both configurations.
 
 ### Run a native HTTP listener and client
 
@@ -166,7 +195,7 @@ The HTTP client defaults to h2c on a cleartext backend. For TLS, use
 `-tls-cert` and `-tls-key` on the listener and an HTTPS backend URL.
 Use `-ca file.pem` to trust a specific upstream CA bundle. The WebSocket
 option selects one upgraded connection per client-streaming or bidi
-RPC. Unary and server streaming continue over HTTP. The edge uses binary
+RPC. Unary and server streaming continue over HTTP. By default the edge uses binary
 protobuf, one value per metadata key on the grpc-dc side, and a 16 MiB
 message limit. Use a separate path for Connect JSON and repeated metadata
 that must retain independent values.
@@ -287,7 +316,10 @@ examples use a 16 MiB budget for queued frames during dispatch.
   `make test-connect-browser-matrix` for browser pairs and
   `make test-connect-mixed-matrix` to also include both directions
   between browsers and the 16 native languages.
-* The default browser is Chromium. Select another installed engine
+* Full browser and mixed runs also exercise the optional
+  [scatter example](https://github.com/browser-grpc/grpc-over-datachannels/blob/v0.60.0/examples/scatter/README.md) across the browser
+  runtimes. The ordinary pair matrix keeps its existing totals.
+* The default pair matrix browser is Chromium. Select another installed engine
   with `CONNECT_BROWSER=firefox` or `CONNECT_BROWSER=webkit`.
   Browser support for the required Wasm features varies by runtime.
 * For a focused run, set `MATRIX_CLIENTS=scala,c MATRIX_SERVERS=c,native/c`
@@ -411,6 +443,10 @@ trailers, error codes and protobuf error details.
 - Server mode sends the official reference client through a Connect-Node
   HTTP adapter and the mux to generated service handlers.
 - Paired mode exercises both implementations together.
+
+Both payload profiles run all three roles on Node, Chromium, Firefox
+and WebKit. The DCS1 profile checks the internal mux frames. The
+official client and server see ordinary protobuf over HTTP/2.
 
 The Go and ES Eliza comparisons also cover JSON and gzip. The selected
 upstream cases do not establish full HTTP protocol conformance.

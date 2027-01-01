@@ -8,7 +8,7 @@ specific service, a gateway, or generated stubs.
 Decision guide: [CONNECT.md](CONNECT.md) ("Which Connect
 package do I need?").
 
-This repository is a generated export (version v0.59.0).
+This repository is a generated export (version v0.60.0).
 
 
 ## Support
